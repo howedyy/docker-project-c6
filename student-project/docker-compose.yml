@@ -1,0 +1,48 @@
+version: '3.8'
+
+services:
+  # --- Application API Service ---
+  app:
+    build: .
+    container_name: task_manager_app
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    networks:
+      - task_network
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # --- Database Service ---
+  mysql:
+    image: mysql:8.0
+    container_name: task_manager_db
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      # Named volume: Persists data across container lifecycles
+      - db_data:/var/lib/mysql
+      # Bind mount: Runs schema initialization on first boot
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - task_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+# --- Top-Level Persistent Storage ---
+volumes:
+  db_data:
+
+# --- Top-Level Custom Network ---
+networks:
+  task_network:
+    driver: bridge
