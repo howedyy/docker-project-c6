@@ -32,17 +32,16 @@ MYSQL_ROOT_PASSWORD=root_secret
 2. Build and Start Containers
 Build the application image and run both services in the background:
 
-Bash
 docker compose up --build -d
 Check the status of the containers:
 
-Bash
+
 docker compose ps
 API Testing & Verification
 Health Check
 Check the API server status and verify database connectivity:
 
-Bash
+
 curl http://localhost:3000/health
 Expected response:
 
@@ -51,14 +50,14 @@ JSON
 Create a New Task
 Send a POST request to add a task:
 
-Bash
+
 curl -X POST http://localhost:3000/tasks \
   -H "Content-Type: application/json" \
   -d '{"title": "Complete Docker task manager assignment"}'
 Get All Tasks
 Retrieve the list of tasks from the database:
 
-Bash
+
 curl http://localhost:3000/tasks
 Expected response:
 
@@ -75,7 +74,7 @@ Testing Persistence and Volumes
 1. Data Persistence Test (Normal Restart)
 Stop the running containers without removing the storage volume:
 
-Bash
+
 docker compose down
 docker compose up -d
 curl http://localhost:3000/tasks
