@@ -10,18 +10,6 @@ Key Technical Details
 Internal Networking: Services communicate over a dedicated bridge network (task_network). The application reaches the database using the service name mysql as its hostname.
 Startup Dependency: The application service utilizes a healthcheck condition to wait until MySQL is fully initialized and accepting connections before starting.
 Data Persistence: Database storage is mapped to a named Docker volume (db_data), ensuring records persist across container restarts and updates.
-Project Structure
-student-project/ ├── db/ │
-└── init.sql # Database schema 
-initialization script ├── .env.example  # Template for environment variables
-├── .env   # Local environment configuration
-├── .gitignore
-├── db.js # MySQL connection pool configuration
-├── Dockerfile # Docker build file for the Node.js service
-├── docker-compose.yml # Multi-container orchestration config 
-├── package.json # Node.js dependencies and scripts 
-├── README.md # Project documentation 
-└── server.js # Express application and route handlers
 
 Setup and Running
 Prerequisites
