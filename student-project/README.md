@@ -1,170 +1,120 @@
-# Assignment: Dockerizing a Node.js + MySQL Application
+Markdown
+# Task Manager API - Multi-Container Docker Setup
 
-## What you were given
+A containerized Task Manager REST API built with Node.js, Express, and MySQL. The environment is configured and managed using Docker and Docker Compose for local development and deployment.
 
-You were given a working **Node.js / Express** application (`Task Manager API`)
-that needs a **MySQL database** to function. The application code is already
-complete — you do **not** need to modify `server.js`, `db.js`, or
-`package.json`.
+---
 
-Files provided:
-```
+## Architecture Overview
+
+The system consists of two isolated services running on a shared bridge network:
+
+* **app**: An Express.js REST API running on Node.js 20 Alpine. The build utilizes Docker layer caching by separating dependency installation (`package.json`) from the source code copy.
+* **mysql**: A MySQL 8.0 database container that automatically initializes its schema using `db/init.sql` mounted into `/docker-entrypoint-initdb.d/`.
+
+### Key Technical Details
+* **Internal Networking**: Services communicate over a dedicated bridge network (`task_network`). The application reaches the database using the service name `mysql` as its hostname.
+* **Startup Dependency**: The application service utilizes a healthcheck condition to wait until MySQL is fully initialized and accepting connections before starting.
+* **Data Persistence**: Database storage is mapped to a named Docker volume (`db_data`), ensuring records persist across container restarts and updates.
+
+---
+
+## Project Structure
+
 student-project/
-├── server.js         # Express app (routes: /, /health, /tasks)
-├── db.js             # MySQL connection pool (reads config from env vars)
-├── package.json       # Node dependencies
-├── db/init.sql         # SQL that creates the "tasks" table
-├── .env.example         # Example environment variables
-└── README.md            # This file
-```
+├── db/
+│   └── init.sql            # Database schema initialization script
+├── .env.example            # Template for environment variables
+├── .env                    # Local environment configuration
+├── .gitignore
+├── db.js                   # MySQL connection pool configuration
+├── Dockerfile              # Docker build file for the Node.js service
+├── docker-compose.yml      # Multi-container orchestration config
+├── package.json            # Node.js dependencies and scripts
+├── README.md               # Project documentation
+└── server.js               # Express application and route handlers
 
-The app exposes these endpoints:
-| Method | Route     | Description                              |
-|--------|-----------|-------------------------------------------|
-| GET    | `/`       | Basic info                                |
-| GET    | `/health` | Returns 200 if the app can reach MySQL    |
-| GET    | `/tasks`  | Lists all tasks from the DB               |
-| POST   | `/tasks`  | Creates a task (`{ "title": "..." }`)     |
-
-Your job is to **containerize this application** and **connect it to a
-MySQL database container**, entirely using Docker and Docker Compose.
 
 ---
 
-## What YOU need to build and deliver
+## Setup and Running
 
-You must submit the following, added to this project folder:
+### Prerequisites
+* Docker Engine (24.0 or higher)
+* Docker Compose Plugin (2.0 or higher)
 
-### 1. `Dockerfile` (for the Node.js application)
-
-Write a `Dockerfile` that:
-- Uses an official Node.js base image (choose an appropriate version/tag,
-  and think about why an "alpine" image might be preferred).
-- Sets a working directory inside the container.
-- Copies `package.json` (and `package-lock.json` if present) **first**, and
-  installs dependencies **before** copying the rest of the source code.
-  (Think about *why* this order matters for build caching.)
-- Copies the rest of the application source code into the image.
-- Exposes the port the app listens on (see `PORT` in `.env.example`).
-- Defines the correct `CMD` to start the app (check `package.json` for the
-  start script).
-
-### 2. `docker-compose.yml`
-
-Write a `docker-compose.yml` file that defines **two services**:
-
-**Service 1: `app`**
-- Builds from the `Dockerfile` you wrote (use `build: .`).
-- Passes the required environment variables into the container so it can
-  connect to MySQL (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`,
-  `DB_NAME`) — you can use `env_file: .env` or an `environment:` block.
-- Maps the container's port to a port on your host machine.
-- Declares a dependency on the `mysql` service so it starts after the
-  database service (research the `depends_on` key, and optionally look
-  into healthchecks so `app` waits until MySQL is actually *ready*, not
-  just *started*).
-
-**Service 2: `mysql`**
-- Uses an official `mysql` image (pick a specific version tag — avoid
-  `latest` in real projects).
-- Sets the required MySQL environment variables (root password, database
-  name, user, and user password) — match these to the values your `app`
-  service uses to connect.
-- Mounts the `db/init.sql` file into the correct special directory inside
-  the MySQL container so the `tasks` table is created automatically the
-  first time the container starts (research the official `mysql` Docker
-  Hub image documentation for the exact directory name).
-- Mounts a **named Docker volume** to the MySQL data directory
-  (`/var/lib/mysql`) so your data **persists** even if the container is
-  removed and recreated.
-
-**Both services** must be attached to a **custom Docker network** that you
-define in the `docker-compose.yml` (do not rely on the default network —
-explicitly declare a `networks:` section and attach both services to it).
-This is what allows the `app` container to reach the `mysql` container
-using the service name as a hostname (see `DB_HOST` in `.env.example`).
-
-You must also declare the **named volume** in a top-level `volumes:`
-section of the compose file.
-
-### 3. `.env` file
-
-- Copy `.env.example` to `.env` and fill in real values.
-- Your `docker-compose.yml` should read from this file.
-- Do **not** commit real secrets if this were a real project — but for
-  this assignment, submit your working `.env` so we can test it.
-
----
-
-## Requirements checklist (what will be graded)
-
-- [ ] `Dockerfile` builds the Node app into a working image
-- [ ] Image uses dependency caching correctly (package.json copied/installed before rest of code)
-- [ ] `docker-compose.yml` defines an `app` service and a `mysql` service
-- [ ] A **custom network** is declared and both services are attached to it
-- [ ] `app` connects to MySQL using the **service name** as the host (not `localhost`, not a hardcoded IP)
-- [ ] A **named volume** is declared and mounted to MySQL's data directory
-- [ ] `db/init.sql` is mounted so the `tasks` table is created automatically on first run
-- [ ] Running `docker compose up --build` starts both containers successfully
-- [ ] `GET http://localhost:<your-port>/health` returns `{"status":"ok","db":"connected"}`
-- [ ] `POST http://localhost:<your-port>/tasks` with a JSON body creates a row
-- [ ] `GET http://localhost:<your-port>/tasks` returns the created row(s)
-- [ ] Stopping and restarting the containers (`docker compose down` then
-      `docker compose up`, **without** `-v`) shows that previously created
-      tasks are still there — proving the volume works
-- [ ] Running `docker compose down -v` and starting again gives you a
-      fresh, empty database — proving you understand what the volume flag does
-
----
-
-## How to test your work
-
-Once your `Dockerfile` and `docker-compose.yml` are in place:
+### 1. Environment Configuration
+Create a `.env` file from the provided example:
 
 ```bash
-# Build and start everything
-docker compose up --build
+cp .env.example .env
+Ensure the configuration variables match your requirements:
 
-# In another terminal, test the endpoints
-curl http://localhost:<your-port>/health
-curl http://localhost:<your-port>/tasks
-curl -X POST http://localhost:<your-port>/tasks \
+Ini, TOML
+PORT=3000
+DB_HOST=mysql
+DB_PORT=3306
+DB_USER=task_user
+DB_PASSWORD=task_password
+DB_NAME=tasks_db
+MYSQL_ROOT_PASSWORD=root_secret
+2. Build and Start Containers
+Build the application image and run both services in the background:
+
+Bash
+docker compose up --build -d
+Check the status of the containers:
+
+Bash
+docker compose ps
+API Testing & Verification
+Health Check
+Check the API server status and verify database connectivity:
+
+Bash
+curl http://localhost:3000/health
+Expected response:
+
+JSON
+{"status":"ok","db":"connected"}
+Create a New Task
+Send a POST request to add a task:
+
+Bash
+curl -X POST http://localhost:3000/tasks \
   -H "Content-Type: application/json" \
-  -d '{"title": "Finish Docker assignment"}'
-curl http://localhost:<your-port>/tasks
-```
+  -d '{"title": "Complete Docker task manager assignment"}'
+Get All Tasks
+Retrieve the list of tasks from the database:
 
-Then test persistence:
-```bash
-docker compose down          # stop containers, keep volume
-docker compose up            # start again
-curl http://localhost:<your-port>/tasks   # data should still be there
-```
+Bash
+curl http://localhost:3000/tasks
+Expected response:
 
-And test volume reset:
-```bash
-docker compose down -v       # stop containers AND remove volume
-docker compose up            # start again
-curl http://localhost:<your-port>/tasks   # should be empty now
-```
+JSON
+[
+  {
+    "id": 1,
+    "title": "Complete Docker task manager assignment",
+    "completed": 0,
+    "created_at": "2026-08-24T17:21:00.000Z"
+  }
+]
+Testing Persistence and Volumes
+1. Data Persistence Test (Normal Restart)
+Stop the running containers without removing the storage volume:
 
----
+Bash
+docker compose down
+docker compose up -d
+curl http://localhost:3000/tasks
+All tasks previously saved in the database will still be returned.
 
-## What to submit
+2. Volume Reset Test (Clean Teardown)
+Stop containers and delete the associated volumes:
 
-Your final project folder, including everything provided **plus** the
-files you created:
-
-```
-student-project/
-├── server.js          (provided)
-├── db.js               (provided)
-├── package.json         (provided)
-├── db/init.sql            (provided)
-├── .env                    (you create, from .env.example)
-├── Dockerfile               (YOU MUST CREATE)
-└── docker-compose.yml         (YOU MUST CREATE)
-```
-
-Good luck — and remember: `DB_HOST` is never `localhost` when your app and
-your database are running in separate containers.
+Bash
+docker compose down -v
+docker compose up -d
+curl http://localhost:3000/tasks
+The database will re-initialize fresh, returning an empty array ([]).
